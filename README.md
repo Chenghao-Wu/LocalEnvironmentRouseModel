@@ -17,8 +17,8 @@ The Python package `ler` computes relaxation times and diffusion coefficients of
 ## Install
 
 ```bash
-git clone https://github.com/Chenghao-Wu/LER.git
-cd LER
+git clone https://github.com/Chenghao-Wu/LocalEnvironmentRouseModel.git
+cd LocalEnvironmentRouseModel
 pip install .            # numpy and scipy
 pip install ".[test]" && pytest
 ```
