@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this software or data, please cite it and the accompanying manuscript."
+title: "Local-environment Rouse (LER) model for sequence-dependent copolymer dynamics"
+type: software
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/Chenghao-Wu/LER"
+authors:
+  - family-names: Wu
+    given-names: Zhenghao

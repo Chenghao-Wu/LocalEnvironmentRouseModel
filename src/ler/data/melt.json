@@ -1,0 +1,350 @@
+{
+ "units": "T in tau, D in sigma^2/tau; T, D of a sequence relative to the alternating chain; dmu = difference of the mean ln tau_p",
+ "runs": [
+  {
+   "N": 16,
+   "contrast": 10,
+   "T_alternating": 3223.638773382438,
+   "D_alternating": 0.00023333959493555023,
+   "sequences": {
+    "alternating": {
+     "sequence": "ABABABABABABABAB",
+     "T": 1.0,
+     "T_err": 0.0,
+     "dmu": 0.0,
+     "dmu_err": 0.0,
+     "D": 1.0,
+     "D_err": 0.0
+    },
+    "diblock": {
+     "sequence": "AAAAAAAABBBBBBBB",
+     "T": 0.8083144274766122,
+     "T_err": 0.004370475179168583,
+     "dmu": -0.22748150087354935,
+     "dmu_err": 0.0014027115205406874,
+     "D": 1.148295342523456,
+     "D_err": 0.003583301696518458
+    },
+    "slow_ends": {
+     "sequence": "BBBBAAAAAAAABBBB",
+     "T": 1.0199858167070854,
+     "T_err": 0.005527890886579339,
+     "dmu": -0.16644414700213117,
+     "dmu_err": 0.0013130695931868083,
+     "D": 1.0383227752498325,
+     "D_err": 0.00504517227301167
+    },
+    "slow_center": {
+     "sequence": "AAAABBBBBBBBAAAA",
+     "T": 0.7243304564501748,
+     "T_err": 0.0038584342293325885,
+     "dmu": -0.22262968885454626,
+     "dmu_err": 0.001337157988810176,
+     "D": 1.2102813459783968,
+     "D_err": 0.004817635469779334
+    },
+    "mixed_1": {
+     "sequence": "ABAAABAABBBBBAAB",
+     "T": 0.9204782511512685,
+     "T_err": 0.0049267768775649355,
+     "dmu": -0.09194281365455215,
+     "dmu_err": 0.0015837232260700036,
+     "D": 1.0560163230529407,
+     "D_err": 0.004981359115122535
+    },
+    "mixed_2": {
+     "sequence": "BBABABAABBBBAAAA",
+     "T": 0.8934337252561853,
+     "T_err": 0.004958602157762015,
+     "dmu": -0.10938083581198477,
+     "dmu_err": 0.0013290763329426374,
+     "D": 1.0735336243737743,
+     "D_err": 0.0030667945949640783
+    }
+   }
+  },
+  {
+   "N": 16,
+   "contrast": 100,
+   "T_alternating": 25945.54711260366,
+   "D_alternating": 2.8494755199437876e-05,
+   "sequences": {
+    "alternating": {
+     "sequence": "ABABABABABABABAB",
+     "T": 1.0,
+     "T_err": 0.0,
+     "dmu": 0.0,
+     "dmu_err": 0.0,
+     "D": 1.0,
+     "D_err": 0.0
+    },
+    "diblock": {
+     "sequence": "AAAAAAAABBBBBBBB",
+     "T": 0.5188770830485133,
+     "T_err": 0.002049255237787085,
+     "dmu": -0.8174504822630251,
+     "dmu_err": 0.0010469686392023995,
+     "D": 1.4793206107061372,
+     "D_err": 0.0325522617223093
+    },
+    "slow_ends": {
+     "sequence": "BBBBAAAAAAAABBBB",
+     "T": 0.8971583364714418,
+     "T_err": 0.004685186413615078,
+     "dmu": -0.6100222592356008,
+     "dmu_err": 0.0014553750092042201,
+     "D": 1.2108496153127524,
+     "D_err": 0.030990543916965835
+    },
+    "slow_center": {
+     "sequence": "AAAABBBBBBBBAAAA",
+     "T": 0.4655907642967091,
+     "T_err": 0.0013030355801794012,
+     "dmu": -0.7556880792665224,
+     "dmu_err": 0.001096155641731266,
+     "D": 1.5804544062711803,
+     "D_err": 0.037756216426416675
+    },
+    "mixed_1": {
+     "sequence": "ABAAABAABBBBBAAB",
+     "T": 0.7978040260123513,
+     "T_err": 0.002195009853500116,
+     "dmu": -0.29303050575182343,
+     "dmu_err": 0.0006842487873816117,
+     "D": 1.16823064166503,
+     "D_err": 0.03208872671721449
+    },
+    "mixed_2": {
+     "sequence": "BBABABAABBBBAAAA",
+     "T": 0.7425891402460761,
+     "T_err": 0.0038617884442635145,
+     "dmu": -0.3774520616462702,
+     "dmu_err": 0.0006691635571033028,
+     "D": 1.2159395264015804,
+     "D_err": 0.02709570414304354
+    }
+   }
+  },
+  {
+   "N": 32,
+   "contrast": 10,
+   "T_alternating": 15316.769957015593,
+   "D_alternating": 9.607481878405538e-05,
+   "sequences": {
+    "alternating": {
+     "sequence": "ABABABABABABABABABABABABABABABAB",
+     "T": 1.0,
+     "T_err": 0.0,
+     "dmu": 0.0,
+     "dmu_err": 0.0,
+     "D": 1.0,
+     "D_err": 0.0
+    },
+    "diblock": {
+     "sequence": "AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB",
+     "T": 0.7904904821180385,
+     "T_err": 0.003889007645588014,
+     "dmu": -0.25084940804487,
+     "dmu_err": 0.0008945794334457757,
+     "D": 1.1733370569290016,
+     "D_err": 0.009986300543360435
+    },
+    "slow_ends": {
+     "sequence": "BBBBBBBBAAAAAAAAAAAAAAAABBBBBBBB",
+     "T": 0.9956025125903234,
+     "T_err": 0.005981261070397903,
+     "dmu": -0.21680460259834655,
+     "dmu_err": 0.001338787624034646,
+     "D": 1.0650848842208342,
+     "D_err": 0.012213321440077777
+    },
+    "slow_center": {
+     "sequence": "AAAAAAAABBBBBBBBBBBBBBBBAAAAAAAA",
+     "T": 0.7033873778713821,
+     "T_err": 0.0039034352775626294,
+     "dmu": -0.24727648610315844,
+     "dmu_err": 0.0005713340727890697,
+     "D": 1.2531604563337027,
+     "D_err": 0.017411088732526746
+    },
+    "mixed_1": {
+     "sequence": "ABBAAAAABBBAABBBBBBBBAAAABBAAABA",
+     "T": 0.8741057610961056,
+     "T_err": 0.0022077741710740634,
+     "dmu": -0.13691516774856405,
+     "dmu_err": 0.0007039999498571253,
+     "D": 1.0912091992522044,
+     "D_err": 0.006191223986702002
+    },
+    "mixed_2": {
+     "sequence": "AAAAABBBBBABBAAABAAABBBBBBBABAAA",
+     "T": 0.8402215726814264,
+     "T_err": 0.001134589118363461,
+     "dmu": -0.16083273241599727,
+     "dmu_err": 0.0005255708945467413,
+     "D": 1.1538024905576558,
+     "D_err": 0.015195190033842685
+    }
+   }
+  },
+  {
+   "N": 32,
+   "contrast": 100,
+   "T_alternating": 124576.13121729511,
+   "D_alternating": 1.1891768274002283e-05,
+   "sequences": {
+    "alternating": {
+     "sequence": "ABABABABABABABABABABABABABABABAB",
+     "T": 1.0,
+     "T_err": 0.0,
+     "dmu": 0.0,
+     "dmu_err": 0.0,
+     "D": 1.0,
+     "D_err": 0.0
+    },
+    "diblock": {
+     "sequence": "AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB",
+     "T": 0.48981791004672426,
+     "T_err": 0.005325669939834731,
+     "dmu": -0.9014368924653722,
+     "dmu_err": 0.001105688668330905,
+     "D": 1.6895056393082273,
+     "D_err": 0.015535891471654394
+    },
+    "slow_ends": {
+     "sequence": "BBBBBBBBAAAAAAAAAAAAAAAABBBBBBBB",
+     "T": 0.8371304090992419,
+     "T_err": 0.01058204746049943,
+     "dmu": -0.783971658051648,
+     "dmu_err": 0.000945771760275796,
+     "D": 1.2899726941726934,
+     "D_err": 0.007846623008337739
+    },
+    "slow_center": {
+     "sequence": "AAAAAAAABBBBBBBBBBBBBBBBAAAAAAAA",
+     "T": 0.4360957318742561,
+     "T_err": 0.005098532495989291,
+     "dmu": -0.8611317779913312,
+     "dmu_err": 0.001035170039396386,
+     "D": 1.6869026012927517,
+     "D_err": 0.008650417445241579
+    },
+    "mixed_1": {
+     "sequence": "ABBAAAAABBBAABBBBBBBBAAAABBAAABA",
+     "T": 0.7303663630550458,
+     "T_err": 0.007771185333861993,
+     "dmu": -0.43482130891969817,
+     "dmu_err": 0.0008291362481469449,
+     "D": 1.2336840551278945,
+     "D_err": 0.015698031124151936
+    },
+    "mixed_2": {
+     "sequence": "AAAAABBBBBABBAAABAAABBBBBBBABAAA",
+     "T": 0.659732370365057,
+     "T_err": 0.008655597559689738,
+     "dmu": -0.521150236862316,
+     "dmu_err": 0.0009425976300284263,
+     "D": 1.3548293515607865,
+     "D_err": 0.011492467075341921
+    }
+   }
+  }
+ ],
+ "blind": {
+  "N": 16,
+  "contrast": 100,
+  "sequences": {
+   "blind1": {
+    "sequence": "ABBBBAAAAAAABBBB",
+    "T": 0.8452899291678977,
+    "T_err": 0.012551960570461849,
+    "D": 1.2473271365136613,
+    "D_err": 0.022295363943711594
+   },
+   "blind2": {
+    "sequence": "BAAAAAAABBABBBBB",
+    "T": 0.7957619837010549,
+    "T_err": 0.01274281779783412,
+    "D": 1.1912236965596072,
+    "D_err": 0.02170149589052089
+   },
+   "blind3": {
+    "sequence": "BAAAABBBAABAABBB",
+    "T": 0.8919999519306775,
+    "T_err": 0.01651419925300984,
+    "D": 1.045327018373938,
+    "D_err": 0.012718923899177928
+   },
+   "blind4": {
+    "sequence": "AAAABBABBBBAABAB",
+    "T": 0.7045400526399647,
+    "T_err": 0.005550208099459946,
+    "D": 1.2742182708636103,
+    "D_err": 0.021414138115652126
+   },
+   "blind5": {
+    "sequence": "AABABBABBABBAAAB",
+    "T": 0.8017587022651735,
+    "T_err": 0.008162514473477248,
+    "D": 1.171945520513626,
+    "D_err": 0.01715106347143185
+   },
+   "blind6": {
+    "sequence": "AABABABAABBBBABA",
+    "T": 0.7664828037195259,
+    "T_err": 0.005986802506350382,
+    "D": 1.1606108599182985,
+    "D_err": 0.0250108513173565
+   },
+   "blind7": {
+    "sequence": "BAAABABABBABABAB",
+    "T": 0.9700068742812719,
+    "T_err": 0.006891702467792665,
+    "D": 1.0735743240245237,
+    "D_err": 0.020945111265082052
+   },
+   "blind8": {
+    "sequence": "ABABABABABBAABAB",
+    "T": 0.9569026411994013,
+    "T_err": 0.01043105416308943,
+    "D": 1.0358736164386029,
+    "D_err": 0.017861311520804717
+   }
+  }
+ },
+ "long": {
+  "N": 48,
+  "contrast": 100,
+  "T_alternating": 332374.1079461396,
+  "sequences": {
+   "diblock": {
+    "sequence": "AAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBB",
+    "T": 0.46163534682670876,
+    "T_err": 0.032,
+    "D": 1.5852594648473401,
+    "D_err": 0.03608635657057543
+   },
+   "slow_ends": {
+    "sequence": "BBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBB",
+    "T": 0.8160452063519482,
+    "T_err": 0.03799999999999998,
+    "D": 1.2451106423354579,
+    "D_err": 0.02148191252558564
+   },
+   "slow_center": {
+    "sequence": "AAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAA",
+    "T": 0.40876709345935025,
+    "T_err": 0.010390416308294645,
+    "D": 1.7091491216297432,
+    "D_err": 0.14
+   },
+   "alternating": {
+    "sequence": "ABABABABABABABABABABABABABABABABABABABABABABABAB",
+    "T": 1.0,
+    "T_err": 0.0,
+    "D": 1.0,
+    "D_err": 0.0
+   }
+  }
+ }
+}

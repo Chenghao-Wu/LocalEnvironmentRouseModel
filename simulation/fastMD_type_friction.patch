@@ -1,0 +1,317 @@
+diff --git a/README.md b/README.md
+index 3c1a3f5..1d21c0d 100644
+--- a/README.md
++++ b/README.md
+@@ -177,6 +177,7 @@ minus 1.
+ | Key | Arguments | |
+ |-----|-----------|-|
+ | `nvt_langevin` | `T_start T_stop Tdamp [seed]` | Langevin (BAOAB). The noise is counter-based (seed, particle, step), so trajectories don't depend on particle order. The reported kinetic energy and kinetic stress use the half-step velocities v + dt/2 F/m (as OpenMM's LangevinMiddle), which BAOAB samples exactly for harmonic modes; the full-step velocities read low by (ω dt/2)² in stiff modes (−3 % in T for PEO with constrained X–H at 2 fs). |
++| `langevin_gamma` | `t gamma` | Langevin friction rate of atom type `t` (repeatable; types without an entry use 1/Tdamp). The bead friction coefficient is m γ; the equilibrium distribution does not depend on it. BAOAB moves a free bead with the effective coefficient (2m/dt) tanh(γ dt/2), at most 2m/dt. |
+ | `nvt_nh` | `T_start T_stop Tdamp [chain]` | Nosé–Hoover chain (default length 3). |
+ | `npt_nh` | `T_start T_stop Tdamp P_start P_stop Pdamp [chain]` | Nosé–Hoover thermostat and isotropic barostat (all box edges scale together). |
+ | `nvt_andersen` | `T_start T_stop nu [seed]` | Velocity Verlet with Andersen collisions: velocities are redrawn from Maxwell–Boltzmann with probability ν dt per particle and step (counter-based random numbers). |
+@@ -227,7 +228,7 @@ electrostatics, dihedrals, NPT, the legacy dump and x/y walls.
+ |-----|-----------|-|
+ | `thermo` | `on freq file` | Columns `step KE PE T Pxx Pyy Pzz Pxy Pxz Pyz`. Energies are per atom, and PE includes the Ewald self energy. |
+ | `rg` | `on freq file` | Mean radius of gyration over molecules, using unwrapped coordinates. |
+-| `stress` | `on freq file [p m]` | Multiple-tau autocorrelation of the six stress components, sampled every `freq` steps; p points per level, block averaging by m (default 16, 2). The header records the volume and channel means; `fastmd.analysis.stress_relaxation` turns it into G(t). |
++| `stress` | `on freq file [p m]` | Multiple-tau autocorrelation of the six stress components (followed by the cross-correlations of the normal stresses, so that G(t) can be averaged over all five independent shear components), sampled every `freq` steps; p points per level, block averaging by m (default 16, 2). The header records the volume and channel means; `fastmd.analysis.stress_relaxation` turns it into G(t). |
+ | `traj` | `file linear N` · `file log block [base]` | Trajectory frames (step, box, wrapped positions, image counts; data-file order). `log` writes frames at offsets 0 and round(base^j) of every block (default base 2), so each block start is a time origin. Read with `fastmd.trajectory.Trajectory`. |
+ | `dyn_corr` | `file origin_every norigins [bins n width] [q q] [modes p…]` | Multiple-origin correlations computed on the GPU during the run, per depth bin at the origin: bead MSD and F_s(q,t) (in-plane / normal, and restricted to beads that stayed in their bin), chain centre-of-mass MSD, P(t) and Rouse-mode autocorrelations, at log-spaced lags. |
+ | `dump_freq` | `N` | Legacy binary trajectory every N steps (0 = off; cubic boxes, no image counts). |
+diff --git a/src/core/types.cuh b/src/core/types.cuh
+index 60b0752..6820992 100644
+--- a/src/core/types.cuh
++++ b/src/core/types.cuh
+@@ -114,6 +114,8 @@ struct SimParams {
+     float andersen_nu = 0.0f;   // nvt_andersen collision frequency
+     int   friction_mode = 0;    // friction_profile: 0 none, 1 analytic, 2 table
+     float friction_a = 0.0f, friction_ell = 1.0f, friction_h = 0.0f;
++    float langevin_gamma[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
++                                // langevin_gamma: friction rate of each atom type (< 0: 1 / Tdamp)
+     int   layer_n = 0;          // layer_stress: number of layers (0 = off)
+     float layer_width = 0.0f;
+     int   layer_freq = 0;
+diff --git a/src/integrate/langevin.cu b/src/integrate/langevin.cu
+index a9569bd..ce69d08 100644
+--- a/src/integrate/langevin.cu
++++ b/src/integrate/langevin.cu
+@@ -3,6 +3,7 @@
+ #include "../core/system.cuh"
+ #include "../neighbor/skin_trigger.cuh"
+ #include <curand_kernel.h>
++#include <cmath>
+ 
+ void LangevinState::init(int /*natoms_padded*/, float Tdamp, float dt,
+                          float T_start_in, uint64_t seed_in, float T_stop_in, int nsteps_in) {
+@@ -17,6 +18,18 @@ void LangevinState::init(int /*natoms_padded*/, float Tdamp, float dt,
+     seed = seed_in;
+ }
+ 
++void LangevinState::set_type_gamma(const float* gamma, int ntypes, float dt) {
++    by_type = 0;
++    for (int t = 0; t < MAX_TYPES; t++) {
++        const bool given = t < ntypes && gamma[t] >= 0.0f;
++        const double gdt = given ? (double)gamma[t] * dt : (double)gamma_dt;
++        type_gamma_dt[t] = (float)gdt;
++        type_c1[t] = (float)std::exp(-gdt);
++        type_c2[t] = (float)std::sqrt(-std::expm1(-2.0 * gdt));   // sqrt(1 - c1^2)
++        if (given) by_type = 1;
++    }
++}
++
+ template <bool TILT>
+ __global__ void integrator_pre_force_kernel(
+     float4* __restrict__ pos,
+@@ -56,6 +69,10 @@ __global__ void integrator_pre_force_kernel(
+         r.z += half_dt * v.z;
+ 
+         float c1 = lang.c1, c2 = lang.c2, factor = 1.0f;
++        if (lang.by_type) {
++            c1 = lang.type_c1[type_i];
++            c2 = lang.type_c2[type_i];
++        }
+         if (lang.profile.mode != 0) {   // depth below/above the film reference plane
+             const int* im = image ? image + 3 * i : nullptr;
+             const float ix = im ? (float)im[0] : 0.0f, iy = im ? (float)im[1] : 0.0f,
+@@ -64,7 +81,7 @@ __global__ void integrator_pre_force_kernel(
+                           : lang.profile.axis == 1 ? r.y + iy * box.L.y : r.z + iz * box.L.z;
+             factor = friction_factor(lang.profile, u - *lang.d_film_center);
+             if (!lang.andersen) {
+-                c1 = __expf(-lang.gamma_dt * factor);
++                c1 = __expf(-(lang.by_type ? lang.type_gamma_dt[type_i] : lang.gamma_dt) * factor);
+                 c2 = sqrtf(fmaxf(1.0f - c1 * c1, 0.0f));
+             }
+         }
+diff --git a/src/integrate/langevin.cuh b/src/integrate/langevin.cuh
+index c51c520..24169d1 100644
+--- a/src/integrate/langevin.cuh
++++ b/src/integrate/langevin.cuh
+@@ -1,5 +1,6 @@
+ #pragma once
+ #include "../core/types.cuh"
++#include "../core/system.cuh"
+ 
+ // Langevin thermostat (BAOAB-style splitting of the velocity-Verlet step).
+ //
+@@ -23,6 +24,11 @@
+ //             s = d + h/2 clamped to [0, h] (distance from one surface)
+ //   table:    f(d) linearly interpolated on a uniform grid (clamped ends).
+ //
++// Friction by atom type (`langevin_gamma`): gamma of the particle's type
++// replaces gamma_b (also as the base of a depth profile), with c1 and c2 of
++// the type. The friction coefficient of a bead is m gamma; the stationary
++// distribution does not depend on it.
++//
+ // Andersen thermostat (`nvt_andersen`): velocity Verlet with velocities
+ // redrawn from the Maxwell-Boltzmann distribution with probability
+ // nu f(d) dt per particle and step (same profile mechanism).
+@@ -58,6 +64,8 @@ struct LangevinState {
+     float T_start = 0.0f, T_stop = 0.0f;
+     int   nsteps = 0;
+     float gamma_dt = 0.0f;       // gamma_b dt (profile)
++    int   by_type = 0;           // 1: friction by atom type (langevin_gamma)
++    float type_c1[MAX_TYPES] = {}, type_c2[MAX_TYPES] = {}, type_gamma_dt[MAX_TYPES] = {};
+     int   andersen = 0;          // 1: Andersen collisions instead of friction
+     float nu_dt = 0.0f;          // Andersen collision probability per step (times f)
+     FrictionProfile profile;
+@@ -65,6 +73,8 @@ struct LangevinState {
+ 
+     void init(int natoms_padded, float Tdamp, float dt, float T_start,
+               uint64_t seed, float T_stop = -1.0f, int nsteps = 0);
++    // gamma[ntypes]: friction rate of each type, < 0 keeps 1 / Tdamp.
++    void set_type_gamma(const float* gamma, int ntypes, float dt);
+     void free() {}
+ };
+ 
+diff --git a/src/io/config.cpp b/src/io/config.cpp
+index 2c6e87a..67088b3 100644
+--- a/src/io/config.cpp
++++ b/src/io/config.cpp
+@@ -128,7 +128,7 @@ SimParams parse_config(std::istream& in, const std::string& filename, TopologyDa
+         const std::string& key = a.key();
+ 
+         static const std::set<std::string> repeatable = {
+-            "lj", "lj_type", "table", "fold_bonded_wca", "bond_type", "angle_type", "angle_cosine", "bond_harmonic", "wall",
++            "lj", "lj_type", "langevin_gamma", "table", "fold_bonded_wca", "bond_type", "angle_type", "angle_cosine", "bond_harmonic", "wall",
+             "dihedral_opls", "bond_table", "angle_table", "dihedral_table"};
+         if (!repeatable.count(key) && !seen.insert(key).second)
+             a.fail("specified more than once");
+@@ -239,6 +239,12 @@ SimParams parse_config(std::istream& in, const std::string& filename, TopologyDa
+             } else {
+                 a.fail("expected 'analytic' or 'table'");
+             }
++        } else if (key == "langevin_gamma") {   // langevin_gamma <type> <gamma>
++            long t = a.integer("type");
++            if (t < 0 || t >= (long)(sizeof(params.langevin_gamma) / sizeof(float)))
++                a.fail("<type> out of range");
++            if (params.langevin_gamma[t] >= 0.0f) a.fail("langevin_gamma for type " + std::to_string(t) + " given twice");
++            params.langevin_gamma[t] = (float)a.nonneg("gamma");
+         } else if (key == "nve") {
+             if (!ensemble_key.empty())
+                 a.fail("only one ensemble may be given (already '" + ensemble_key + "')");
+@@ -592,6 +598,17 @@ SimParams parse_config(std::istream& in, const std::string& filename, TopologyDa
+             throw bad(line, std::string(what) + " type index " + std::to_string(t) + " out of range");
+     };
+ 
++    for (int t = 0; t < (int)(sizeof(params.langevin_gamma) / sizeof(float)); t++) {
++        if (params.langevin_gamma[t] < 0.0f) continue;
++        if (t >= nt)
++            throw std::runtime_error(filename + ": langevin_gamma type " + std::to_string(t) +
++                                     " out of range [0, " + std::to_string(nt - 1) + "]");
++        if (params.ensemble != Ensemble::Langevin)
++            throw std::runtime_error(filename + ": langevin_gamma needs nvt_langevin");
++        if (params.constraints)
++            throw std::runtime_error(filename + ": langevin_gamma cannot be combined with constraints");
++    }
++
+     // --- nonbonded parameters ---------------------------------------------
+     topo.lj_params.assign((size_t)nt * nt, make_float2(0, 0));
+     std::vector<char> lj_set((size_t)nt * nt, 0);
+diff --git a/src/sim/simulation.cu b/src/sim/simulation.cu
+index 24e8cf7..e60e7f1 100644
+--- a/src/sim/simulation.cu
++++ b/src/sim/simulation.cu
+@@ -510,6 +510,8 @@ void Simulation::setup_integrator() {
+         langevin_.andersen = 1;
+         langevin_.nu_dt = params_.andersen_nu * params_.dt;
+     }
++    if (params_.ensemble == Ensemble::Langevin)
++        langevin_.set_type_gamma(params_.langevin_gamma, params_.ntypes, params_.dt);
+     langevin_.d_film_center = &d_status_->film_center;
+     if (params_.friction_mode != 0) {
+         FrictionProfile fp;
+@@ -532,7 +534,12 @@ void Simulation::setup_integrator() {
+ 
+ void Simulation::setup_analysis() {
+     if (params_.stress_on) {
+-        correlator_.allocate_auto(6, params_.stress_p, params_.stress_m);
++        // xx xy xz yy yz zz autocorrelations, then the normal-stress cross terms: with them
++        // <(P_xx - P_yy)(t) (P_xx - P_yy)(0)> etc. follow, i.e. all five independent shear components
++        correlator_.allocate(6, {make_int2(0, 0), make_int2(1, 1), make_int2(2, 2), make_int2(3, 3), make_int2(4, 4),
++                                 make_int2(5, 5), make_int2(0, 3), make_int2(3, 0), make_int2(0, 5), make_int2(5, 0),
++                                 make_int2(3, 5), make_int2(5, 3)},
++                             params_.stress_p, params_.stress_m);
+         stress_sampler_.allocate();
+     }
+     thermo_bufs_.allocate();
+@@ -634,6 +641,8 @@ void Simulation::print_setup() const {
+     } else {
+         printf("[setup]  ensemble=nvt_langevin  T_start=%.2f  T_stop=%.2f  Tdamp=%.2f  seed=%lu",
+                params_.T_start, params_.T_stop, params_.Tdamp, (unsigned long)params_.seed);
++        for (int t = 0; t < params_.ntypes; t++)
++            if (params_.langevin_gamma[t] >= 0.0f) printf("  gamma[%d]=%g", t, params_.langevin_gamma[t]);
+     }
+     if (params_.rg_on) printf("  rg_on");
+     if (params_.stress_on) printf("  stress_on");
+@@ -1939,7 +1948,8 @@ void Simulation::finish() {
+     snprintf(vol, sizeof(vol), "# stress = (kinetic + virial) / V with V = %.10g (box volume); "
+              "G(t) = V C(t) / (k_B T)\n", (double)box_.volume());
+     correlator_.write(params_.stress_file, params_.stress_freq,
+-                      {"C_xx", "C_xy", "C_xz", "C_yy", "C_yz", "C_zz"}, vol);
++                      {"C_xx", "C_xy", "C_xz", "C_yy", "C_yz", "C_zz", "C_xx_yy", "C_yy_xx", "C_xx_zz", "C_zz_xx",
++                       "C_yy_zz", "C_zz_yy"}, vol);
+     printf("Stress autocorrelation written to %s\n", params_.stress_file);
+ }
+ 
+diff --git a/tests/test_config.cu b/tests/test_config.cu
+index 1bca6b8..0878441 100644
+--- a/tests/test_config.cu
++++ b/tests/test_config.cu
+@@ -196,3 +196,15 @@ TEST(Config, RejectsBadDihedralTableLines) {
+     expect_reject("bond_cbt", std::string(kBase) + "lj 0 0 1 1\nbond_table 0 " + table_file() + " LJ_TABLE force cbt\n",
+                   "unexpected argument");
+ }
++
++TEST(Config, LangevinGammaByType) {
++    TopologyData topo;
++    SimParams params = parse_config(write_cfg("lgamma", std::string(kBase) + "lj 0 0 1.0 1.0\nlangevin_gamma 0 25\n"), topo);
++    EXPECT_FLOAT_EQ(params.langevin_gamma[0], 25.0f);
++    EXPECT_LT(params.langevin_gamma[1], 0.0f);
++    expect_reject("lgamma_range", std::string(kBase) + "lj 0 0 1.0 1.0\nlangevin_gamma 1 25\n", "out of range");
++    expect_reject("lgamma_twice", std::string(kBase) + "lj 0 0 1.0 1.0\nlangevin_gamma 0 2\nlangevin_gamma 0 3\n", "twice");
++    std::string nve = kBase;
++    nve.replace(nve.find("nvt_langevin 1.0 1.0 1.0"), 24, "nve");
++    expect_reject("lgamma_nve", nve + "lj 0 0 1.0 1.0\nlangevin_gamma 0 2\n", "needs nvt_langevin");
++}
+diff --git a/tests/test_simulation.cu b/tests/test_simulation.cu
+index 12bf042..a801274 100644
+--- a/tests/test_simulation.cu
++++ b/tests/test_simulation.cu
+@@ -560,6 +560,76 @@ TEST(Simulation, UnitFrictionProfileMatchesUniform) {
+     EXPECT_LT(max_pos_diff(a->positions(), b->positions(), a->box().L.x), 1e-3);
+ }
+ 
++// Friction by atom type (langevin_gamma): free beads (no pair interaction) of two types diffuse with BAOAB's
++// D = kT dt / (2 m) coth(gamma dt / 2), i.e. with the friction coefficient (2 m / dt) tanh(gamma dt / 2), and both
++// types stay at the target temperature.
++TEST(Simulation, LangevinGammaByTypeSetsDiffusion) {
++    const int n = 20000;
++    std::mt19937 rng(5);
++    std::uniform_real_distribution<float> u(0.0f, 30.0f);
++    std::normal_distribution<float> g(0.0f, 1.0f);
++    const double mass[2] = {1.0, 4.0}, gamma[2] = {5.0, 100.0}, dt = 0.01;
++    {
++        std::ofstream os("sim_gas2.data");
++        os << "gas\n\n" << n << " atoms\n2 atom types\n\n0 30 xlo xhi\n0 30 ylo yhi\n0 30 zlo zhi\n\nMasses\n\n1 "
++           << mass[0] << "\n2 " << mass[1] << "\n\nAtoms # atomic\n\n";
++        for (int i = 0; i < n; i++)
++            os << i + 1 << " " << 1 + i % 2 << " " << u(rng) << " " << u(rng) << " " << u(rng) << "\n";
++        os << "\nVelocities\n\n";
++        for (int i = 0; i < n; i++) {
++            const double s = 1.0 / std::sqrt(mass[i % 2]);
++            os << i + 1 << " " << s * g(rng) << " " << s * g(rng) << " " << s * g(rng) << "\n";
++        }
++    }
++    std::ofstream("sim_gas2.conf") << "ntypes 2\nrc 1.0\nskin 0.3\ndt 0.01\nnsteps 4000\nnvt_langevin 1.0 1.0 1.0 3\n"
++        << "langevin_gamma 0 5\nlangevin_gamma 1 100\nlj 0 0 0.0 1.0\nlj 0 1 0.0 1.0\nlj 1 1 0.0 1.0\n"
++        << "lammps_data_file sim_gas2.data\n";
++    TopologyData topo;
++    SimParams p = parse_config("sim_gas2.conf", topo);
++    parse_lammps_data(topo.data_file, topo);
++    p.natoms = (int)topo.positions.size();
++    p.box_L3 = topo.box;
++    validate_system(p, topo);
++    finalize_params(p);
++    Simulation sim(p, std::move(topo));
++    auto unwrapped = [&] {
++        std::vector<float4> x = sim.positions();
++        std::vector<int> im = sim.images();
++        const float L = sim.box().L.x;
++        std::vector<double> r(3 * x.size());
++        for (size_t t = 0; t < x.size(); t++) {
++            r[3 * t] = x[t].x + (double)im[3 * t] * L;
++            r[3 * t + 1] = x[t].y + (double)im[3 * t + 1] * L;
++            r[3 * t + 2] = x[t].z + (double)im[3 * t + 2] * L;
++        }
++        return r;
++    };
++    std::vector<double> r0 = unwrapped();
++    sim.run(4000);
++    std::vector<double> r1 = unwrapped();
++    std::vector<float4> v = sim.velocities();
++    for (int ty = 0; ty < 2; ty++) {
++        double msd = 0, ke = 0;
++        for (int i = ty; i < n; i += 2) {
++            for (int d = 0; d < 3; d++) msd += std::pow(r1[3 * i + d] - r0[3 * i + d], 2);
++            ke += mass[ty] * (v[i].x * v[i].x + v[i].y * v[i].y + v[i].z * v[i].z);
++        }
++        const double cnt = 1.5 * n, D = dt / (2 * mass[ty]) / std::tanh(0.5 * gamma[ty] * dt);
++        EXPECT_NEAR(ke / cnt, 1.0, 0.035) << "type " << ty;                       // 4 s.e. = 0.033
++        EXPECT_NEAR(msd / cnt / (2 * D * 40.0), 1.0, 0.04) << "type " << ty;      // t = 40 >> 1/gamma
++    }
++}
++
++// Equal per-type rates reproduce the global Tdamp thermostat.
++TEST(Simulation, LangevinGammaEqualToTdampMatchesUniform) {
++    std::string data = write_melt("sim_gamma1.data", 8, 20, 0.85f, 65);
++    auto a = make_sim(data, "pair_tpa 1\n", 100, "nvt_langevin 1.0 1.0 0.5 9");
++    auto b = make_sim(data, "pair_tpa 1\nlangevin_gamma 0 2.0\n", 100, "nvt_langevin 1.0 1.0 7.0 9");
++    a->run(100);
++    b->run(100);
++    EXPECT_LT(max_pos_diff(a->positions(), b->positions(), a->box().L.x), 1e-3);
++}
++
+ // Andersen collisions thermostat a system started at rest, also with a
+ // collision-rate profile that is zero in half of the film.
+ // Nose-Hoover on the half-step kinetic energy v + dt/2 F / m (default) samples the configurations as BAOAB Langevin does;
